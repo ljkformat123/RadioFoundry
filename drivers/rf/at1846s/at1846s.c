@@ -103,10 +103,11 @@ static const reg_val_t dmr_regs[] = {
 	{ 0x43, 0x0100 },
 	{ 0x48, 0x19B1 },
 	{ 0x58, 0x9CDD },	// audio filters off
-	// Receive audio 1 dB under full (dac_vgain 0xE): the 4FSK level the modem decodes best between transmitters
-	// 15 % under and over the standard's deviation; full gain corrects a bit a frame from one that over-deviates,
-	// and 2 dB under loses sync to one that under-deviates (hardware-dm1701.md 5.5)
-	{ 0x44, 0x07EF },
+	// Receive audio 2 dB under full (dac_vgain 0xD): v22f, DM-1701 close range (a portable's low power at 20 cm
+	// reads -24 dBm here) overloaded the modem with 15 % of frames lost at -1 dB. At -2 dB a standard-deviation
+	// transmitter loses 0.04 of the frames at x1.0 and one that over-deviates 0.00-0.05, at the cost of a
+	// under-deviating one (x0.8: 44 % frames; hardware-dm1701.md 5.5)
+	{ 0x44, 0x07DF },
 };
 
 // 5.3: [state][bw]
