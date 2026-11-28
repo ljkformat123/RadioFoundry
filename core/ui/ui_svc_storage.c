@@ -323,6 +323,13 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 		return SETTINGS_FIELD(low_batt_pct);
 	case UI_SET_AUTO_OFF_MIN:
 		return SETTINGS_FIELD(auto_off_min);
+	case UI_SET_STANDBY_LED:
+		// 0..3 a color, 4 off: the settings area keeps them apart (standby_led says on, standby_color which)
+		return SETTINGS_FIELD(standby_led) != 0 ? 4 : (SETTINGS_FIELD(standby_color) <= 3 ? SETTINGS_FIELD(standby_color) : 0);
+	case UI_SET_STANDBY_MS: {
+		uint8_t hs = SETTINGS_FIELD(standby_hs);
+		return hs >= 1 && hs <= 20 ? (int32_t)hs * 500 : 3000;
+	}
 	case UI_SET_EMERGENCY_TONE: {
 		dmr_emergency_settings_t es;
 		dmr_emergency_get_settings(&es);
@@ -481,6 +488,23 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		st = settings_begin();
 		st->ui_flags = (uint8_t)(value != 0 ? st->ui_flags & ~SETTINGS_UI_NO_VIBRATE :
 					 st->ui_flags | SETTINGS_UI_NO_VIBRATE);
+		settings_end(hal_millis());
+		return true;
+	case UI_SET_STANDBY_LED:
+		st = settings_begin();
+		if (value == 4) {
+			st->standby_led = 1;
+		} else {
+			st->standby_led = 0;
+			st->standby_color = (uint8_t)clamp16(value, 0, 3);
+		}
+		if (st->standby_hs == 0)
+			st->standby_hs = 6;	// 3 s, the default an older record reads
+		settings_end(hal_millis());
+		return true;
+	case UI_SET_STANDBY_MS:
+		st = settings_begin();
+		st->standby_hs = (uint8_t)clamp16((value + 250) / 500, 1, 20);
 		settings_end(hal_millis());
 		return true;
 	case UI_SET_THEME:

@@ -5520,7 +5520,7 @@ static const char *about_text(void)
 	// The localized build's own two lines, in the place the v16k image shows them: right after the date, before the
 	// radio model (汉化 first, then 警告)
 	// the build time alone (261128.1458 -> 1458): the date is on the line above, and the full tag plus "V22" wrapped
-	sb_str(&b, "\n汉化： BG5FLU V22a ");
+	sb_str(&b, "\n汉化： BG5FLU V22b ");
 	sb_str(&b, RFOUNDRY_BUILD_TAG + 7);
 	sb_str(&b, "\n警告： 禁止商用 禁止转售");
 	sb_chr(&b, '\n');
@@ -6565,6 +6565,16 @@ static const tr_id_t n_accent[] = { TRN(VALUE_DEFAULT, "Default"), TRN(SET_VALUE
 	TRN(SET_VALUE_ACCENT_TEAL, "Teal"), TRN(SET_VALUE_ACCENT_LIGHT_BLUE, "Light blue"),
 	TRN(SET_VALUE_ACCENT_PURPLE, "Purple"), TRN(SET_VALUE_ACCENT_PINK, "Pink") };
 #endif
+// Settings > Display: the screen-off beacon flash (radio_sm.c). 0..3 pick its color, 4 turns it off; the settings
+// area keeps the on/off apart from the color (settings_t.standby_led / standby_color)
+static const int16_t v_standby_led[] = { 4, 0, 1, 2, 3 };
+static const tr_id_t n_standby_led[] = { TRN(VALUE_OFF, "Off"), TRN(SET_VALUE_STANDBY_GREEN, "Green"),
+	TRN(SET_VALUE_STANDBY_RED, "Red"), TRN(SET_VALUE_STANDBY_BOTH, "Green+red"),
+	TRN(SET_VALUE_STANDBY_ALT, "Red/green") };
+static const int16_t v_standby_ms[] = { 500, 1000, 2000, 3000, 5000, 10000 };
+static const tr_id_t n_standby_ms[] = { TRN(SET_VALUE_STANDBY_0_5_S, "0.5 s"), TRN(SET_VALUE_STANDBY_1_S, "1 s"),
+	TRN(SET_VALUE_STANDBY_2_S, "2 s"), TRN(SET_VALUE_STANDBY_3_S, "3 s"), TRN(SET_VALUE_STANDBY_5_S, "5 s"),
+	TRN(SET_VALUE_STANDBY_10_S, "10 s") };
 static const int16_t v_tot[] = { 0, 30, 60, 120, 180, 300, 600 };
 static const tr_id_t n_tot[] = { TRN(VALUE_OFF, "Off"), TRX(VALUE_30_S, "30 s"), TRN(VALUE_1_MIN, "1 min"),
 	TRN(VALUE_2_MIN, "2 min"), TRN(VALUE_3_MIN, "3 min"), TRN(VALUE_5_MIN, "5 min"), TRN(VALUE_10_MIN, "10 min") };
@@ -6785,6 +6795,10 @@ static const set_item_t s_display[] = {
 	NUMBER(TRN(SET_LABEL_BRIGHTNESS, "Brightness"), "backlight", UI_SET_BRIGHTNESS, 10, 100, 10, "%"),
 	LIST(TRN(SET_LABEL_BACKLIGHT_DIM_OFF, "Backlight Dim/Off"), "timeout", UI_SET_BACKLIGHT_S, v_backlight,
 		n_backlight),
+	LIST(TRN(SET_LABEL_STANDBY_LED, "Screen-off flash"), "led light beacon standby screen off",
+	     UI_SET_STANDBY_LED, v_standby_led, n_standby_led),
+	LIST(TRN(SET_LABEL_STANDBY_MS, "Flash period"), "led light beacon period", UI_SET_STANDBY_MS,
+	     v_standby_ms, n_standby_ms),
 #if CONFIG_UI_COLOR	// a radio whose only screen is monochrome has no colors to set: no rows for them
 	LIST(TRN(SET_LABEL_THEME, "Theme"), "contrast", UI_SET_THEME, v_theme, n_theme),
 	LIST(TRN(SET_LABEL_HIGHLIGHT_COLOR, "Highlight color"), "accent", UI_SET_ACCENT, v_accent, n_accent),

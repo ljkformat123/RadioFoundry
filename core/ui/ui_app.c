@@ -1939,6 +1939,7 @@ void ui_app_init(void)
 	for (uint8_t id = 0; id < UI_SET_COUNT; id++)
 		ui_svc_apply(id, ui_svc_setting_get(id));
 	static const uint8_t ui_ids[] = { UI_SET_HINTS, UI_SET_LARGE_TEXT, UI_SET_AUTO_LOCK_S, UI_SET_BRIGHTNESS,
+					  UI_SET_STANDBY_LED, UI_SET_STANDBY_MS,
 					  UI_SET_ALIAS_SHOW, UI_SET_PTT_LOCKED, UI_SET_HEAR_ALL_DEFAULT, UI_SET_MESSAGE_TONE,
 					  UI_SET_UPDOWN_HOME, UI_SET_LABEL_FIRST, UI_SET_LOW_BATTERY, UI_SET_AUTO_OFF_MIN, UI_SET_THEME, UI_SET_ACCENT,
 					  UI_SET_STRIP, UI_SET_VIBRATE, UI_SET_VOLUME, UI_SET_LANGUAGE,
@@ -2069,6 +2070,16 @@ void ui_apply_setting(uint8_t id, int32_t v)
 	case UI_SET_LABEL_FIRST: ui_st.label_first = v != 0; break;
 	case UI_SET_LOW_BATTERY: ui_st.low_batt_pct = (uint8_t)(v >= 0 && v <= 50 ? v : 15); batt_warned = false; break;
 	case UI_SET_AUTO_OFF_MIN: ui_st.auto_off_min = clamp_u16(v); off_warned = false; break;
+	case UI_SET_STANDBY_LED:
+		// 0..3 a color, 4 off (settings_t.standby_led / standby_color)
+		if (v == 4) {
+			ui_st.standby_led = false;
+		} else {
+			ui_st.standby_led = true;
+			ui_st.standby_color = (uint8_t)(v >= 0 && v <= 3 ? v : 0);
+		}
+		break;
+	case UI_SET_STANDBY_MS: ui_st.standby_ms = clamp_u16(v >= 500 && v <= 10000 ? v : 3000); break;
 	case UI_SET_PTT_LOCKED:
 		ui_st.ptt_locked = v != 0;
 		ui_svc_ptt_block(ui_st.locked && !ui_st.ptt_locked);
