@@ -57,6 +57,7 @@ typedef struct {
 	uint32_t frames, voice;		// the frames decoded and the voice blocks played
 	uint32_t rx_chunks, tx_underruns, tx_syms;	// the session's
 	uint32_t begins, begin_fails;	// engine starts, and the ones the provider refused (no provider, no fit, no memory)
+	uint32_t tx_stop_n, tx_wait_n, tx_buildfail_n, tx_term_n, tx_finish_n;	// diagnostics: the engine's TX trip
 } radio_ysf_stats_t;
 
 #if CONFIG_YSF

@@ -43,6 +43,10 @@
 // payload, NOT a valid AMBE silence frame. The engine (ysf_engine.c)
 // supplies AMBE+2 for V/D-1 and DN, and IMBE-compatible full-rate voice for VW.
 //
+// Frames to a C4FM voice cycle: FN 0..6, as a real FT3D stream repeats (ysf_tx_frame_build).
+// The engine (ysf_engine.c) steps the sequence frame number 1..7 to match.
+#define YSF_DN_CYCLE_FRAMES 7u
+
 // Integer arithmetic only, no allocation.
 #ifndef YSF_TX_H
 #define YSF_TX_H
@@ -60,7 +64,7 @@ extern "C" {
 // 0..1, Data FR FN1 DCH-2 .. FN7 DCH-2 -> 0..12.
 typedef void (*ysf_tx_data_fn)(void *ctx, unsigned index, uint8_t out[20]);
 // Voice blocks: fills one 20 ms block's voice bytes (vch_len: 9 V/D-1,
-// 13 DN, 18 VW). frame_no is the sequence frame number (1..8*cycles,
+// 13 DN, 18 VW). frame_no is the sequence frame number (1..7*cycles,
 // communication frames only). The VW sub-header calls back only for blocks 3 and 4.
 typedef void (*ysf_tx_voice_fn)(void *ctx, unsigned frame_no, unsigned block,
 								uint8_t *vch, unsigned vch_len);
@@ -92,8 +96,8 @@ typedef struct {
 // Total frames of a transmission: 2 + 8 * cycles (header + cycles x 8 CC + terminator).
 unsigned ysf_tx_total_frames(const ysf_tx_config *cfg);
 
-// Build one frame of the sequence: frame_no 0 = header, 1..8*cycles =
-// communication (FN (frame_no-1) % 8), last = terminator. False when
+// Build one frame of the sequence: frame_no 0 = header, 1..7*cycles =
+// communication (FN (frame_no-1) % 7), last = terminator. False when
 // frame_no is out of range or the mode is unknown.
 bool ysf_tx_frame_build(const ysf_tx_config *cfg, unsigned frame_no, uint8_t frame[YSF_FRAME_BYTES]);
 

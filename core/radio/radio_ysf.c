@@ -29,13 +29,17 @@ static ysf_engine_t own_mem;
 #endif
 
 static const radio_ysf_settings_t defaults = {
-	.dt = YSF_DT_VD_MODE1, .narrow = false, .rx_dgid = 0, .tx_dgid = 0,
+	// VFO defaults to DN (VD mode 2): the callsign frame layout (FN0 dest, FN1 src,
+	// FN6 status) is the DN one, and a VD1 stream shows up on a C4FM receiver with
+	// voice but no caller id (firmware's own FN0 decoded as DT=VD1, 2026-11-28).
+	.dt = YSF_DT_VD_MODE2, .narrow = false, .rx_dgid = 0, .tx_dgid = 0,
 	.dest = YSF_CP_DEST_ALL, .src = "BG5FLU", .down = "", .up = "",
 };
 static radio_ysf_settings_t set;
 static ysf_engine_t *eng;		// while running
 static radio_ysf_stats_t stats;
 static uint32_t rx_calls_base, tx_calls_base, filler_base, rejects_base, frames_base, voice_base;
+static uint32_t stop_base, wait_base, bfail_base, term_base, fin_base;
 static air_session_stats_t air_base;
 
 void radio_ysf_init(void)
@@ -133,7 +137,9 @@ static void params_channel(const channel_t *ch, uint16_t number, ysf_engine_cfg_
 
 	memset(c, 0, sizeof(*c));
 	c->silence = dmr_ambe_silence;
-	c->cm = YSF_CM_GROUP;
+	// CM = 1: the value an FT3D puts on the air. With CM = 0 the receiver keeps the
+	// voice but shows no caller id (our frame vs the captured one, 2026-11-28).
+	c->cm = YSF_CM_RADIO_ID;
 	c->mr = YSF_MR_DIRECT;
 	if (number != 0 && ysf_conv_load(number, ch, &cc)) {
 		c->dt = cc.conv.dt;
@@ -328,6 +334,7 @@ bool radio_ysf_begin(const channel_t *ch, uint16_t number)
 		return false;
 	}
 	rx_calls_base = tx_calls_base = filler_base = rejects_base = frames_base = voice_base = 0;
+	stop_base = wait_base = bfail_base = term_base = fin_base = 0;
 	memset(&air_base, 0, sizeof(air_base));
 	return true;
 }
@@ -375,6 +382,16 @@ static void count(const ysf_engine_view_t *ev)
 	stats.rx_calls += ev->rx_calls - rx_calls_base;
 	stats.tx_calls += ev->tx_calls - tx_calls_base;
 	stats.tx_filler += ev->tx_filler - filler_base;
+	stats.tx_stop_n += ev->tx_stop_n - stop_base;
+	stats.tx_wait_n += ev->tx_wait_n - wait_base;
+	stats.tx_buildfail_n += ev->tx_buildfail_n - bfail_base;
+	stats.tx_term_n += ev->tx_term_n - term_base;
+	stats.tx_finish_n += ev->tx_finish_n - fin_base;
+	stop_base = ev->tx_stop_n;
+	wait_base = ev->tx_wait_n;
+	bfail_base = ev->tx_buildfail_n;
+	term_base = ev->tx_term_n;
+	fin_base = ev->tx_finish_n;
 	stats.rx_rejects += ev->rx_rejects - rejects_base;
 	stats.frames += ev->rx_frames - frames_base;
 	stats.voice += ev->rx_voice_frames - voice_base;

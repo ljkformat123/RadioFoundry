@@ -390,8 +390,13 @@ static bool stage_voice(ysf_engine_t *e)
 	const hal_air_t *air = e->session.air;
 	uint16_t lead = (uint16_t)(((uint32_t)air->tx_lead_ms * e->mode->profile.sym_rate) / 1000 +
 				   air->tx_chunk_syms);
-	bool must = air_session_tx_state(&e->session) != AIR_TX_PRIMING &&
-		    air_session_tx_queued(&e->session) < lead;
+	// After the key, never wait: the voice source is stopped (voice_tx(false)) the moment
+	// PTT is released, so a frame staged half-way would never see the blocks it waits for,
+	// build_next would return "wait" for ever and the session would stay AIR_TX_ON with the
+	// transmitter keyed. Silence finishes the staged frame, then the terminator follows.
+	bool must = e->tx_stop ||
+		    (air_session_tx_state(&e->session) != AIR_TX_PRIMING &&
+		     air_session_tx_queued(&e->session) < lead);
 
 	bool vw = e->cfg.dt == YSF_DT_VOICE_FR;
 	unsigned blocks = e->txcfg.vw_subheader ?
@@ -431,8 +436,8 @@ static void pack_dibits(const uint8_t *frame, uint8_t *packed)
 		air_sym_put(packed, (uint16_t)i, (uint8_t)((frame[i / 4] >> (6 - 2 * (i % 4))) & 3u));
 }
 
-// Build the next sequence frame: 0 header, 1..8 communication (FN cycles
-// 0..7, repeated while PTT is held), 9 terminator. False when the frame
+// Build the next sequence frame: 0 header, 1..7 communication (FN cycles
+// 0..6, repeated while PTT is held), 9 terminator. False when the frame
 // waits for voice. After the key, a communication frame is still built while
 // voice the encoder already made waits in the ring: the tail of the over is
 // sent, not dropped, and the terminator follows once the ring is empty. The
@@ -444,30 +449,39 @@ static void pack_dibits(const uint8_t *frame, uint8_t *packed)
 #define YSF_TX_STOP_MAX_FRAMES	10u	// communication frames built after the key, at most
 static bool build_next(ysf_engine_t *e)
 {
+	// The terminator is the sequence's last index, not a fixed 9: at 7 frames to
+	// the cycle it is 8, and asking for 9 made frame_build reject the frame, so
+	// the over never ended and the transmitter stayed keyed after the PTT.
+	unsigned term = ysf_tx_total_frames(&e->txcfg) - 1u;
 	unsigned seq;
 
 	if (e->frame_no == 0)
 		seq = 0;	// header
 	else if (e->tx_stop && !e->tx_ended &&
 		 ((e->sq_n == 0 && e->stage_n == 0) || e->stop_frames >= YSF_TX_STOP_MAX_FRAMES))
-		seq = 9;	// terminator: no voice left to drain, or the drain is stuck
+		seq = term;	// terminator: no voice left to drain, or the drain is stuck
 	else
-		seq = e->frame_no;	// 1..8, communication
-	if (seq >= 1 && seq <= 8 &&
-	    (half_rate(e->cfg.dt) || e->cfg.dt == YSF_DT_VOICE_FR) && !stage_voice(e))
+		seq = e->frame_no;	// 1..7, communication
+	if (seq >= 1 && seq < term &&
+	    (half_rate(e->cfg.dt) || e->cfg.dt == YSF_DT_VOICE_FR) && !stage_voice(e)) {
+		e->view.tx_wait_n++;
 		return false;
-	if (!ysf_tx_frame_build(&e->txcfg, seq, e->buf.tx.txframe))
+	}
+	if (!ysf_tx_frame_build(&e->txcfg, seq, e->buf.tx.txframe)) {
+		e->view.tx_buildfail_n++;
 		return false;	// unknown mode: nothing to send
+	}
 	pack_dibits(e->buf.tx.txframe, e->buf.tx.dibits);
 	e->dib_pos = 0;
 	if (seq == 0) {
 		e->frame_no = 1;
 		e->tx_started = true;
-	} else if (seq == 9) {
+	} else if (seq == term) {
 		e->tx_ended = true;
+		e->view.tx_term_n++;
 	} else {
 		e->txcfg.vw_subheader = false;
-		e->frame_no = e->frame_no >= 8 ? 1 : e->frame_no + 1;
+		e->frame_no = e->frame_no >= YSF_DN_CYCLE_FRAMES ? 1 : e->frame_no + 1;
 		if (e->tx_stop && e->stop_frames < 255)
 			e->stop_frames++;
 	}
@@ -484,6 +498,7 @@ static void tx_fill(void *ctx)
 		uint16_t space, n;
 
 		if (e->tx_ended && e->dib_pos >= YSF_FRAME_DIBITS) {
+			e->view.tx_finish_n++;
 			air_session_tx_finish(&e->session);
 			return;
 		}
@@ -503,8 +518,9 @@ static void tx_fill(void *ctx)
 
 static const air_session_ops_t ops = { tx_fill, NULL };
 
-// The sequence builder's config follows the engine's: cs/sql/voip are 0
-// (RF, DG-ID squelch on), cycles is 1 (the engine repeats the CC block
+// The sequence builder's config follows the engine's: sql/voip are 0 (RF,
+// DG-ID squelch on), cs is 2 (Yaesu sends CS=2 on the air; a C4FM receiver
+// drops a stream whose CS is 0), cycles is 1 (the engine repeats the CC block
 // itself while PTT is held).
 static void refresh_txcfg(ysf_engine_t *e)
 {
@@ -512,11 +528,25 @@ static void refresh_txcfg(ysf_engine_t *e)
 	e->txcfg.dev = e->cfg.narrow ? 1 : 0;
 	e->txcfg.cm = e->cfg.cm;
 	e->txcfg.mr = e->cfg.mr;
-	e->txcfg.cs = 0;
+	e->txcfg.cs = 2;
 	e->txcfg.sql = 0;
 	e->txcfg.voip = 0;
 	e->txcfg.dgid = e->cfg.tx_dgid;
 	memcpy(e->txcfg.dest, e->cfg.dest, YSF_CALLSIGN_LEN);
+	// A C4FM group call writes its destination as "*****" plus five characters of
+	// the station's own id (an FT3D on the air sends "*****EA4PI"); with a plain
+	// "ALL" the receiver keeps the voice but shows no callsign (bench, 2026-11-28).
+	// Those five come from the source, spaces when it is shorter.
+	if (e->cfg.dest[0] == 'A' && e->cfg.dest[1] == 'L' && e->cfg.dest[2] == 'L' &&
+	    (e->cfg.dest[3] == '\0' || e->cfg.dest[3] == ' ')) {
+		memset(e->txcfg.dest, ' ', YSF_CALLSIGN_LEN);
+		memcpy(e->txcfg.dest, "*****", 5);
+		for (unsigned i = 5; i < YSF_CALLSIGN_LEN; i++) {
+			if (e->cfg.src[i - 5] == '\0')
+				break;
+			e->txcfg.dest[i] = e->cfg.src[i - 5];
+		}
+	}
 	memcpy(e->txcfg.src, e->cfg.src, YSF_CALLSIGN_LEN);
 	memcpy(e->txcfg.down, e->cfg.down, YSF_CALLSIGN_LEN);
 	memcpy(e->txcfg.up, e->cfg.up, YSF_CALLSIGN_LEN);
@@ -598,6 +628,7 @@ bool ysf_engine_tx_go(ysf_engine_t *e)
 
 void ysf_engine_tx_stop(ysf_engine_t *e)
 {
+	e->view.tx_stop_n++;
 	e->tx_stop = true;
 }
 

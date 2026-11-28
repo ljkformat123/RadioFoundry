@@ -43,6 +43,9 @@ void debuglink_view_ysf(const radio_view_t *v, dl_text_t *t)
 	dl_text(t, "ysf.rx_rejects=%u\nysf.frames=%u\nysf.voice=%u\nysf.rx_chunks=%u\n",
 		(unsigned)c.rx_rejects, (unsigned)c.frames, (unsigned)c.voice, (unsigned)c.rx_chunks);
 	dl_text(t, "ysf.tx_underruns=%u\nysf.tx_syms=%u\n", (unsigned)c.tx_underruns, (unsigned)c.tx_syms);
+	dl_text(t, "ysf.tx_stop=%u\nysf.tx_wait=%u\nysf.tx_bfail=%u\nysf.tx_term=%u\nysf.tx_fin=%u\n",
+		(unsigned)c.tx_stop_n, (unsigned)c.tx_wait_n, (unsigned)c.tx_buildfail_n, (unsigned)c.tx_term_n,
+		(unsigned)c.tx_finish_n);
 #else
 	(void)v;
 	dl_text(t, "ysf.built=0\n");

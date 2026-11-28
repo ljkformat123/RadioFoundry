@@ -10,9 +10,12 @@
 #include "ysf_tx.h"
 #include <string.h>
 
+
 unsigned ysf_tx_total_frames(const ysf_tx_config *cfg)
 {
-	return 2u + 8u * (cfg->cycles ? cfg->cycles : 1u);
+	// Must match ysf_tx_frame_build's total: it is what the engine's terminator index is derived from,
+	// and a terminator past the builder's total is refused, so the over never ends (transmitter stays keyed).
+	return 2u + YSF_DN_CYCLE_FRAMES * (cfg->cycles ? cfg->cycles : 1u);
 }
 
 // Voice-block length of one 20 ms block in this mode.
@@ -77,7 +80,7 @@ static void data_unit(const ysf_tx_config *c, unsigned index, uint8_t out[20])
 bool ysf_tx_frame_build(const ysf_tx_config *cfg, unsigned frame_no, uint8_t frame[YSF_FRAME_BYTES])
 {
 	unsigned cycles = cfg->cycles ? cfg->cycles : 1u;
-	unsigned total = 2u + 8u * cycles;
+	unsigned total = 2u + YSF_DN_CYCLE_FRAMES * cycles;
 	if (frame_no >= total) return false;
 	switch (cfg->dt) {
 	case YSF_DT_VD_MODE1: case YSF_DT_DATA_FR: case YSF_DT_VD_MODE2: case YSF_DT_VOICE_FR:
@@ -105,12 +108,15 @@ bool ysf_tx_frame_build(const ysf_tx_config *cfg, unsigned frame_no, uint8_t fra
 		ysf_frame_build(&f, d1, d2, frame);
 		return true;
 	}
-// Communication frames: FN cycles 0..7, data index counts DT units.
-	unsigned fn = (frame_no - 1) % 8;
+// Communication frames: FN cycles 0..6, data index counts DT units. A C4FM
+// voice stream is 7 frames to the cycle (captured on an FT3D: FN 0..6 then
+// back to 0); a receiver that finds an FN 7 in the cycle never completes the
+// callsign sequence and shows no name.
+	unsigned fn = (frame_no - 1) % YSF_DN_CYCLE_FRAMES;
 	f.fi = YSF_FI_COMMUNICATION;
 	f.fn = (uint8_t)fn;
-	f.ft = 0;	// frame type: 0 = VD (voice/data). A Yaesu receiver reads FT as the frame's kind (MMDVM
-			// only looks for 1 = VW), so 7 marks these frames as one it cannot play
+	f.ft = 6;	// frame type: Yaesu's own C4FM voice frames carry FT = 6 (captured on an FT3D);
+			// FT = 0 is dropped by a C4FM receiver. VW keeps 1 for the CSD3 sub-header.
 	if (cfg->dt == YSF_DT_VOICE_FR && cfg->vw_subheader && frame_no == 1)
 		f.ft = 1;	// identify the CSD3 sub-header
 	uint8_t dch[20], dch2[20];
@@ -126,7 +132,13 @@ bool ysf_tx_frame_build(const ysf_tx_config *cfg, unsigned frame_no, uint8_t fra
 		break;
 	case YSF_DT_VD_MODE2:
 		if (fn < 6) dn_unit(cfg, fn, dch);
-		else data_unit(cfg, fn - 6, dch);  // FN6/7 = DT1/DT2, first 10 bytes
+		else if (fn == 6) {
+			// FN6 carries Yaesu's fixed status word (captured 1C 22 61 5F 30 03 31 00 00 00);
+			// with zeros a C4FM receiver never shows the caller's callsign.
+			static const uint8_t f6[10] = {0x1C,0x22,0x61,0x5F,0x30,0x03,0x31,0x00,0x00,0x00};
+			memcpy(dch, f6, 10);
+		}
+		else data_unit(cfg, 0, dch);  // unreachable at 7 frames: kept for a wider cycle
 		break;
 	case YSF_DT_DATA_FR:
 		if (fn == 0) {

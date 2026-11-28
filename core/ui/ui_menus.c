@@ -5520,7 +5520,7 @@ static const char *about_text(void)
 	// The localized build's own two lines, in the place the v16k image shows them: right after the date, before the
 	// radio model (汉化 first, then 警告)
 	// the build time alone (261128.1458 -> 1458): the date is on the line above, and the full tag plus "V21" wrapped
-	sb_str(&b, "\n汉化： BG5FLU V21f ");
+	sb_str(&b, "\n汉化： BG5FLU V21s ");
 	sb_str(&b, RFOUNDRY_BUILD_TAG + 7);
 	sb_str(&b, "\n警告： 禁止商用 禁止转售");
 	sb_chr(&b, '\n');

@@ -94,6 +94,11 @@ typedef struct {
 	uint32_t rx_rejects;	// frames dropped by the DG-ID squelch
 	uint32_t tx_calls;
 	uint32_t tx_filler;	// silence blocks sent because the encoder had none ready
+	uint32_t tx_stop_n;	// tx_stop() calls seen (diagnostic)
+	uint32_t tx_wait_n;	// build_next waited for voice blocks (diagnostic)
+	uint32_t tx_buildfail_n;	// frame_build refused a frame (diagnostic)
+	uint32_t tx_term_n;	// terminators built (diagnostic)
+	uint32_t tx_finish_n;	// air_session_tx_finish calls (diagnostic)
 	uint32_t rx_frames;	// frames accepted after sync and FICH validation
 	uint32_t rx_voice_frames;	// voice blocks played
 } ysf_engine_view_t;
