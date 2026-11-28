@@ -1149,6 +1149,13 @@ __attribute__((noinline)) bool ui_dual_tick(const radio_view_t *v, uint32_t now)
 				talk_back(d, i, now);
 		}
 		if (x->active) {
+#if CONFIG_YSF
+			// YSF names the call in the header's call signs: the caller is its source, no TG or ID to add
+			if (p->mode == RADIO_MODE_YSF && v->ysf.src[0] != '\0') {
+				strncpy(caller_buf, v->ysf.src, sizeof caller_buf - 1);
+				caller_buf[sizeof caller_buf - 1] = '\0';
+			} else
+#endif
 			caller_text(caller_buf, sizeof caller_buf, p, x->dmr, x->src, x->src_name, x->dst, x->group);
 			if (strcmp(caller_buf, p->caller) != 0) {
 				strcpy(p->caller, caller_buf);
