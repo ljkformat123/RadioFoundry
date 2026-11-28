@@ -115,8 +115,10 @@ static void params(const channel_t *ch, uint16_t number, ysf_engine_cfg_t *c)
 
 static void callsigns_to_cfg(const radio_ysf_settings_t *s, const ysf_identity_t *id, ysf_engine_cfg_t *c)
 {
-	// A stored channel's call signs come from the radio-wide record; the VFO's from the settings
-	if (id != NULL) {
+	// A stored channel's call signs come from the radio-wide record; the VFO's from the settings. A radio whose
+	// record holds no source call sign (none written, 0x0A05 absent) falls back to the settings', so a channel over
+	// sends the call sign the VFO does rather than a blank one
+	if (id != NULL && id->src[0] != '\0') {
 		ysf_callsign_pack(id->src, (uint8_t *)c->src);
 		ysf_callsign_pack(id->down, (uint8_t *)c->down);
 		ysf_callsign_pack(id->up, (uint8_t *)c->up);
@@ -147,7 +149,7 @@ static void params_channel(const channel_t *ch, uint16_t number, ysf_engine_cfg_
 		c->rx_dgid = cc.conv.rx_dgid;
 		c->tx_dgid = cc.conv.tx_dgid;
 		ysf_callsign_pack(cc.conv.dest, (uint8_t *)c->dest);
-		callsigns_to_cfg(NULL, &cc.id, c);
+		callsigns_to_cfg(&set, &cc.id, c);
 		return;
 	}
 	c->dt = set.dt;
