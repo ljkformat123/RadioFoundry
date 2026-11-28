@@ -1965,6 +1965,43 @@ static void draw_last_heard(const radio_view_t *v, const ui_state_t *s, int y)
 	gfx_text(sm, 0, y, fit, ui_col.fg);
 }
 
+// Activity on Home, a YSF channel: the last call heard's call signs, as draw_last_heard does for DMR
+#if CONFIG_YSF
+static void draw_last_ysf(const radio_view_t *v, const ui_state_t *s, int y)
+{
+	const font_t *sm = ui_layout.small;
+	const radio_ysf_view_t *q = &v->ysf;
+	int w = gfx_width();
+	char line[48], fit[48];
+	sbuf_t b;
+	if (q->src[0] == '\0') {
+		gfx_text(sm, 0, y + (ui_layout.activity_h - sm->h) / 2, TR(EMPTY_NO_CALLS_HEARD, "No calls heard yet"),
+			ui_col.dim);	// centered
+		return;
+	}
+	sb_init(&b, line, sizeof line);
+	if (q->dest[0] != '\0' && strcmp(q->dest, q->src) != 0) {
+		sb_str(&b, q->dest);
+		sb_chr(&b, ' ');
+	}
+	if (v->last_rx_ms)
+		sb_age(&b, s->now_ms - v->last_rx_ms);
+	if (ui_layout.activity_h >= 2 * sm->h) {
+		gfx_text_fit(sm, q->src, w, fit, sizeof fit);
+		gfx_text(sm, 0, y, fit, ui_col.fg);
+		gfx_text_fit(sm, line, w, fit, sizeof fit);
+		gfx_text(sm, 0, y + sm->h, fit, ui_col.dim);
+		return;
+	}
+	y += (ui_layout.activity_h - sm->h) / 2;
+	gfx_text_fit(sm, line, w - 7 * sm->w, fit, sizeof fit);
+	int ww = gfx_text_width(sm, fit);
+	gfx_text(sm, w - ww, y, fit, ui_col.dim);
+	gfx_text_fit(sm, q->src, w - ww - sm->w, fit, sizeof fit);
+	gfx_text(sm, 0, y, fit, ui_col.fg);
+}
+#endif
+
 // One text line of the call screens, if it still fits above the hint row; returns the next y
 static int call_line(const font_t *f, int y, const char *text, color_t c)
 {
@@ -2301,6 +2338,12 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 #if CONFIG_DMR_TRUNK
 		if (v->t3.on && v->t3.state == T3_HUNT && (v->t3.other != 0 || v->t3.other_fid != 0)) {
 			draw_t3_other(v, y);
+			break;
+		}
+#endif
+#if CONFIG_YSF
+		if (v->ch.mode == RADIO_MODE_YSF) {
+			draw_last_ysf(v, s, y);
 			break;
 		}
 #endif
