@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // What this build is, for VERSION in either listener (see build_info.h)
+#include <string.h>
 #include "config.h"
 #include "hostlink/build_info.h"
 #include "ui/i18n.h"
@@ -9,6 +10,9 @@
 #endif
 #if CONFIG_NXDN
 #include "radio/radio_nxdn.h"
+#endif
+#if CONFIG_YSF
+#include "radio/radio_ysf.h"
 #endif
 
 #ifndef RFOUNDRY_PRESET
@@ -223,20 +227,37 @@ static const char features[] =
 #endif
 	"HOSTLINK";	// both listeners run on the host link (USB CDC or a UART)
 
-// P25 and NXDN run where the board's air interface carries them: the Codeplug Editor offers their channels only there
+// The air-framed modes run where the board's air interface carries them: the Codeplug Editor offers their channels
+// only there. Each ends in a comma; may be empty
 const char *build_modes_now(void)
 {
-#if CONFIG_P25 && CONFIG_NXDN
-	bool p25 = radio_p25_fits(), nxdn = radio_nxdn_fits();
+	static char buf[40];
+	unsigned n = 0;
 
-	return p25 && nxdn ? modes_both : p25 ? P25_FEATURES : nxdn ? "NXDN," : "";
-#elif CONFIG_P25
-	return radio_p25_fits() ? P25_FEATURES : "";
-#elif CONFIG_NXDN
-	return radio_nxdn_fits() ? "NXDN," : "";
-#else
-	return "";
+#if CONFIG_P25
+	if (radio_p25_fits()) {
+		memcpy(&buf[n], "P25,", 4);
+		n += 4;
+#if CONFIG_P25_TRUNK
+		memcpy(&buf[n], "P25_TRUNK,", 10);
+		n += 10;
 #endif
+	}
+#endif
+#if CONFIG_NXDN
+	if (radio_nxdn_fits()) {
+		memcpy(&buf[n], "NXDN,", 5);
+		n += 5;
+	}
+#endif
+#if CONFIG_YSF
+	if (radio_ysf_fits()) {
+		memcpy(&buf[n], "YSF,", 4);
+		n += 4;
+	}
+#endif
+	buf[n] = '\0';
+	return buf;
 }
 
 const char *build_features_now(void)
