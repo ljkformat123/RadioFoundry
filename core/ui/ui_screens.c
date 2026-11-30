@@ -2707,19 +2707,7 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 		x += sm->w / 2 + gfx_text_width(sm, "MHz");
 	}
 	// Then how long ago a call last came in on this pane, where it fits whole: both panes, the newest call's in amber
-	bool aged = false;
-	uint32_t ago = s->now_ms - d->ended_ms[i];
-	color_t agec = d->last == i ? ui_col.warn : ui_col.dim;
-	if (d->ended[i] && !rx && !tx && !busy) {
-		sb_init(&b, buf, sizeof buf);
-		sb_str(&b, TEXT_ALT_OPEN);
-		sb_str(&b, TR(DUAL_BODY_HEARD, "Heard "));
-		sb_age_long(&b, ago);
-		sb_str(&b, TEXT_ALT_NEXT);
-		sb_age_long(&b, ago);
-		sb_str(&b, TEXT_ALT_CLOSE);
-		aged = dual_right(sm, rx_end, y1, nf->h, x + sm->w, buf, agec) < rx_end;
-	}
+	// (off row 1, which is where the small layout put it: the line under the panes times the call)
 
 	// Row 2: the caller while a call comes in here; else what PTT talks to (DMR) or the frequency (FM). Right: the
 	// frequency (DMR) or the chips (FM) when there is no third row, the signal while receiving, Busy while the watch
@@ -2784,18 +2772,7 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 			sb_str(&rb, p->detail);
 		}
 	}
-	// No list of calls under the panes (the smallest displays): the last call's pane says how long ago instead
 	color_t rc = split_right ? ui_col.warn : rx ? ui_col.fg : ui_col.dim;
-	if (ft->act == 0 && d->last == i && !rx && !tx && !aged) {
-		sb_init(&rb, right, sizeof right);
-		sb_str(&rb, TEXT_ALT_OPEN);
-		sb_str(&rb, TR(DUAL_BODY_HEARD, "Heard "));
-		sb_age_long(&rb, ago);
-		sb_str(&rb, TEXT_ALT_NEXT);
-		sb_age_long(&rb, ago);
-		sb_str(&rb, TEXT_ALT_CLOSE);
-		rc = ui_col.warn;
-	}
 	if (busy) {
 		sb_init(&rb, right, sizeof right);
 		sb_str(&rb, TR(DUAL_STATE_BUSY, "Busy"));
