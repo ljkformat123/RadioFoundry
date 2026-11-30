@@ -1131,7 +1131,7 @@ static void draw_talk(const radio_view_t *v, bool label_first)
 	char buf[40];
 	sbuf_t b;
 	sb_init(&b, buf, sizeof buf);
-	color_t c = ui_col.fg;
+	color_t c = v->state == RS_TX ? ui_col.tx : ui_col.fg;	// the talk row's TX frequency, in the TX color
 	if (v->ch.mode == RADIO_MODE_DMR) {
 		sb_str(&b, TR(WHY_DMR_NOT_IN_BUILD, "DMR: not in this build"));
 		c = ui_col.warn;
@@ -1304,6 +1304,13 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 	if (pw_temp)
 		x = gfx_text(f, x, y, GLYPH_DOT, ui_col.warn);
 	x = gfx_text(f, x, y, ui_power_name(v->power, v->ch.tx_hz), pw_temp ? ui_col.warn : ui_col.fg) + f->w;
+	// A split channel: the offset, "+600k" / "-7.6M", so the direction is plain without the talk row's TX frequency
+	if (v->ch.tx_hz != v->ch.rx_hz && !v->ch.rx_only) {
+		sb_init(&b, buf, sizeof buf);
+		sb_split(&b, v->ch.rx_hz, v->ch.tx_hz);
+		if (x + gfx_text_width(f, buf) <= w)
+			x = gfx_text(f, x, y, buf, ui_col.warn) + f->w;
+	}
 	sb_init(&b, buf, sizeof buf);
 	sb_str(&b, "SQ");
 	sb_u32(&b, v->squelch, 1);
@@ -2764,6 +2771,7 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 	int y2 = y1 + nf->h;
 	char right[32];
 	sbuf_t rb;
+	bool split_right = false;
 	sb_init(&rb, right, sizeof right);
 	sb_init(&b, buf, sizeof buf);
 	color_t c2 = fg;
@@ -2772,23 +2780,40 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 		c2 = ui_col.rx;
 	} else if (p->mode == RADIO_MODE_DMR) {
 		sb_str(&b, p->target[0] ? p->target : "DMR");
-		if (ft->detail == NULL && !p->vfo)
-			sb_freq(&rb, p->rx_hz);
-		else if (ft->detail == NULL)
+		if (ft->detail == NULL && !p->vfo) {
+			// The frequency, then the split's direction (Yaesu's "+" / "-": the TX frequency is above or below);
+			// the TX frequency shows instead while this pane transmits
+			sb_freq(&rb, tx && p->tx_hz ? p->tx_hz : p->rx_hz);
+			if (!tx && p->tx_hz && p->tx_hz != p->rx_hz)
+				sb_chr(&rb, p->tx_hz > p->rx_hz ? '+' : '-');
+		} else if (ft->detail == NULL)
 			sb_str(&rb, p->detail);
 	} else if (p->vfo) {
 		sb_str(&b, "VFO ");
 		sb_str(&b, dual_mode_word(p));
 		if (ft->detail == NULL)
 			sb_str(&rb, p->detail);
-	} else {
-		sb_freq(&b, p->rx_hz);
+	} else if (tx && p->tx_hz && p->tx_hz != p->rx_hz) {
+		// Transmitting on a split channel: the TX frequency, as Home shows it, in the TX color
+		sb_str(&b, "TX ");
+		sb_freq(&b, p->tx_hz);
 		sb_str(&b, " MHz");
+		c2 = ui_col.tx;
 		if (ft->detail == NULL)
 			sb_str(&rb, p->detail);
+	} else {
+		// The frequency, and at the right of the row the split: its sign and offset ("-5.000", "+600k")
+		sb_freq(&b, p->rx_hz);
+		sb_str(&b, " MHz");
+		if (p->tx_hz && p->tx_hz != p->rx_hz) {
+			sb_split(&rb, p->rx_hz, p->tx_hz);
+			split_right = true;
+		} else if (ft->detail == NULL) {
+			sb_str(&rb, p->detail);
+		}
 	}
 	// No list of calls under the panes (the smallest displays): the last call's pane says how long ago instead
-	color_t rc = rx ? ui_col.fg : ui_col.dim;
+	color_t rc = split_right ? ui_col.warn : rx ? ui_col.fg : ui_col.dim;
 	if (ft->act == 0 && d->last == i && !rx && !tx && !aged) {
 		sb_init(&rb, right, sizeof right);
 		sb_str(&rb, TEXT_ALT_OPEN);
