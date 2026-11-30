@@ -113,7 +113,7 @@ void sb_tone(sbuf_t *b, const subtone_t *t)
 	}
 }
 
-void sb_split(sbuf_t *b, uint32_t rx_hz, uint32_t tx_hz)
+void sb_split_prec(sbuf_t *b, uint32_t rx_hz, uint32_t tx_hz, uint8_t decimals)
 {
 	if (tx_hz == rx_hz) {
 		sb_str(b, TR(VALUE_OFF, "Off"));
@@ -121,19 +121,31 @@ void sb_split(sbuf_t *b, uint32_t rx_hz, uint32_t tx_hz)
 	}
 	sb_chr(b, tx_hz > rx_hz ? '+' : '-');
 	uint32_t d = tx_hz > rx_hz ? tx_hz - rx_hz : rx_hz - tx_hz;
-	// Below 1 MHz in kHz, else in MHz; three decimals at most, trailing zeros dropped: "+600k", "+12.5k", "-7.6M"
+	// Below 1 MHz in kHz, else in MHz; decimals at most three, rounded, trailing zeros dropped:
+	// "+600k", "+12.5k", "-7.6M", and "-8.4M" where "-8.375M" is too wide for the row
 	bool mhz = d >= 1000000u;
 	uint32_t unit = mhz ? 1000000u : 1000u;
-	sb_u32(b, d / unit, 1);
-	uint32_t frac = d % unit / (unit / 1000u);
+	if (decimals > 3)
+		decimals = 3;
+	uint32_t scale = 1;
+	for (uint8_t i = 0; i < decimals; i++)
+		scale *= 10u;
+	uint32_t v = (uint32_t)(((uint64_t)d * scale + unit / 2u) / unit);
+	sb_u32(b, v / scale, 1);
+	uint32_t frac = v % scale;
 	if (frac != 0) {
 		sb_chr(b, '.');
-		for (uint32_t div = 100u; frac != 0; div /= 10u) {
+		for (uint32_t div = scale / 10u; frac != 0; div /= 10u) {
 			sb_chr(b, (char)('0' + frac / div));
 			frac %= div;
 		}
 	}
 	sb_chr(b, mhz ? 'M' : 'k');
+}
+
+void sb_split(sbuf_t *b, uint32_t rx_hz, uint32_t tx_hz)
+{
+	sb_split_prec(b, rx_hz, tx_hz, 3);
 }
 
 void sb_mmss(sbuf_t *b, uint32_t seconds)

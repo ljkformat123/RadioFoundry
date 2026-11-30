@@ -31,6 +31,8 @@ void sb_freq(sbuf_t *b, uint32_t hz);
 void sb_tone(sbuf_t *b, const subtone_t *t);
 // TX against RX: "Off" when they are the same, else the signed offset, "+600k", "-5M", "+7.6M"
 void sb_split(sbuf_t *b, uint32_t rx_hz, uint32_t tx_hz);
+// The same at fewer decimals (0..3), for a row that has no room for the exact offset: "-8.4M", "-8M"
+void sb_split_prec(sbuf_t *b, uint32_t rx_hz, uint32_t tx_hz, uint8_t decimals);
 // m:ss
 void sb_mmss(sbuf_t *b, uint32_t seconds);
 // Elapsed time as a short age: 45s, 14m, 3h, 2d
