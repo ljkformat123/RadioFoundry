@@ -2762,7 +2762,15 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 		}
 		bool show_tone = tone[0] != '\0' && has_split && (s->now_ms / 3000u & 1u) != 0;
 		if (has_split && !show_tone) {
-			sb_split(&rb, p->rx_hz, p->tx_hz);
+			// The exact offset, then shorter forms for a row it does not fit whole (dual_right takes the longest
+			// that fits): "-8.375M", "-8.4M", "-8M"
+			sb_str(&rb, TEXT_ALT_OPEN);
+			sb_split_prec(&rb, p->rx_hz, p->tx_hz, 3);
+			sb_str(&rb, TEXT_ALT_NEXT);
+			sb_split_prec(&rb, p->rx_hz, p->tx_hz, 1);
+			sb_str(&rb, TEXT_ALT_NEXT);
+			sb_split_prec(&rb, p->rx_hz, p->tx_hz, 0);
+			sb_str(&rb, TEXT_ALT_CLOSE);
 			split_right = true;
 		} else if (show_tone) {
 			sb_str(&rb, tone);
