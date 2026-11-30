@@ -2750,8 +2750,8 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 		sb_str(&b, dual_mode_word(p));
 		if (ft->detail == NULL)
 			sb_str(&rb, p->detail);
-	} else if (tx && p->tx_hz && p->tx_hz != p->rx_hz) {
-		// Transmitting on a split channel: the TX frequency, as Home shows it, in the TX color
+	} else if (tx && p->tx_hz) {
+		// Transmitting: the TX frequency, as Home shows it, in the TX color (a channel without a split too)
 		sb_str(&b, "TX ");
 		sb_freq(&b, p->tx_hz);
 		sb_str(&b, " MHz");
@@ -2759,13 +2759,17 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 		if (ft->detail == NULL)
 			sb_str(&rb, p->detail);
 	} else {
-		// The frequency, and at the right of the row the split: its sign and offset ("-5.000", "+600k")
+		// The frequency, and at the right of the row the split's sign and offset ("-5.000", "+600k") or the tone and
+		// width ("T100.0 25k"): both, taking turns every 3 s when a channel has both (the row has room for one)
 		sb_freq(&b, p->rx_hz);
 		sb_str(&b, " MHz");
-		if (p->tx_hz && p->tx_hz != p->rx_hz) {
+		bool has_split = p->tx_hz && p->tx_hz != p->rx_hz;
+		bool has_detail = p->detail[0] != '\0';
+		bool show_split = has_split && (!has_detail || (s->now_ms / 3000u & 1u) == 0);
+		if (show_split) {
 			sb_split(&rb, p->rx_hz, p->tx_hz);
 			split_right = true;
-		} else if (ft->detail == NULL) {
+		} else if (has_detail) {
 			sb_str(&rb, p->detail);
 		}
 	}
