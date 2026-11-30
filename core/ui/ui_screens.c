@@ -2759,17 +2759,28 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 		if (ft->detail == NULL)
 			sb_str(&rb, p->detail);
 	} else {
-		// The frequency, and at the right of the row the split's sign and offset ("-5.000", "+600k") or the tone and
-		// width ("T100.0 25k"): both, taking turns every 3 s when a channel has both (the row has room for one)
+		// The frequency, and at the right of the row the split's sign and offset ("-5.000", "+600k") or the tone
+		// ("T88.5"): both, taking turns every 3 s when a channel has both (the row has room for one). Only the tone is
+		// taken from the detail, which also carries the width and "No tone", too long for this row
 		sb_freq(&b, p->rx_hz);
 		sb_str(&b, " MHz");
 		bool has_split = p->tx_hz && p->tx_hz != p->rx_hz;
-		bool has_detail = p->detail[0] != '\0';
-		bool show_split = has_split && (!has_detail || (s->now_ms / 3000u & 1u) == 0);
-		if (show_split) {
+		char tone[12] = "";
+		if (p->detail[0] == 'T' || p->detail[0] == 'D') {
+			size_t n = 0;
+			while (n + 1 < sizeof tone && p->detail[n] != '\0' && p->detail[n] != ' ')
+				tone[n] = p->detail[n], n++;
+			tone[n] = '\0';
+		}
+		bool show_tone = tone[0] != '\0' && has_split && (s->now_ms / 3000u & 1u) != 0;
+		if (has_split && !show_tone) {
 			sb_split(&rb, p->rx_hz, p->tx_hz);
 			split_right = true;
-		} else if (has_detail) {
+		} else if (show_tone) {
+			sb_str(&rb, tone);
+		} else if (tone[0] != '\0') {
+			sb_str(&rb, tone);
+		} else if (ft->detail == NULL) {
 			sb_str(&rb, p->detail);
 		}
 	}
