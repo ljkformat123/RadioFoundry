@@ -263,7 +263,7 @@ endif
 RFOUNDRY_VERSION := $(GITVERSION)$(GITDIRTY)
 # The self-used Chinese build number (v21, V22N ...), passed as ZH_VER=: About's 汉化 line prints it, so the
 # image names its own version instead of carrying a literal that goes stale
-RFOUNDRY_ZH_VER ?= unknown
+RFOUNDRY_ZH_VER := $(or $(ZH_VER),unknown)
 # The same as the crash record's build number and dirty flag (core/crash/crash.c): the version's leading hex digits
 # (at most 8, then its end or "-") as a number, 0 when it isn't a commit. Worked out here, not in the image
 RFOUNDRY_GIT_HEAD := $(firstword $(subst -, ,$(RFOUNDRY_VERSION)))
