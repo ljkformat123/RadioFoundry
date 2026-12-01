@@ -471,15 +471,29 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	if (!merged) {
 		color_t bc = sfg;
 		if (!s->no_battery) {
-			char pct[6];
+			// The reading takes turns every 3 s: the percentage, then the pack voltage ("8.4V"): on a nearly
+			// full 2S pack the percentage curve tops out at 8.2 V, the voltage reads better there
+			char pct[8];
 			sb_init(&b, pct, sizeof pct);
-			sb_u32(&b, s->battery_pct, 1);
-			sb_chr(&b, '%');
-			rx -= gfx_text_width(f, pct);
+			if ((s->now_ms / 3000u & 1u) == 0u || v->battery_mv == 0) {
+				sb_u32(&b, s->battery_pct, 1);
+				sb_chr(&b, '%');
+			} else {
+				uint32_t tenths = ((uint32_t)v->battery_mv + 50u) / 100u;
+				sb_u32(&b, tenths / 10u, 1);
+				sb_chr(&b, '.');
+				sb_chr(&b, (char)('0' + tenths % 10u));
+				sb_chr(&b, 'V');
+			}
+			// A fixed four cells keeps the icon still while a 3-char and a 4-char reading take turns
+			int cw = 4 * f->w, tw = gfx_text_width(f, pct);
+			if (tw > cw)
+				cw = tw;
+			rx -= cw;
 			// Settings > Power saving > Low battery warning
 			uint8_t low = s->low_batt_pct ? s->low_batt_pct : 15;
 			bc = s->battery_pct <= low ? swarn : sfg;
-			gfx_text(f, rx, ty, pct, bc);
+			gfx_text(f, rx + (cw - tw), ty, pct, bc);
 		}
 		int bh = f->ascent - 2 < 5 ? 5 : f->ascent - 2;
 		int bw = bh * 2;
