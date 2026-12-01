@@ -261,6 +261,9 @@ GITDIRTY := $(if $(shell git ls-files --others --exclude-standard -- $(APP_DIRS)
 endif
 endif
 RFOUNDRY_VERSION := $(GITVERSION)$(GITDIRTY)
+# The self-used Chinese build number (v21, V22N ...), passed as ZH_VER=: About's 汉化 line prints it, so the
+# image names its own version instead of carrying a literal that goes stale
+RFOUNDRY_ZH_VER ?= unknown
 # The same as the crash record's build number and dirty flag (core/crash/crash.c): the version's leading hex digits
 # (at most 8, then its end or "-") as a number, 0 when it isn't a commit. Worked out here, not in the image
 RFOUNDRY_GIT_HEAD := $(firstword $(subst -, ,$(RFOUNDRY_VERSION)))
@@ -370,7 +373,7 @@ ifeq ($(filter clean test print-config print-cc print-unsupported print-not-writ
 $(shell mkdir -p $(BUILD); echo '$(CFLAGS_APP) $(CFLAGS_3P) $(LDFLAGS)' | cmp -s - $(BUILD)/flags || \
 	{ echo '$(CFLAGS_APP) $(CFLAGS_3P) $(LDFLAGS)' > $(BUILD)/flags; \
 	rm -f $(OBJ); })
-VERSION_STAMP := $(RFOUNDRY_VERSION) $(RFOUNDRY_RELEASE) $(RFOUNDRY_GIT_TIME) $(RFOUNDRY_GIT_SOURCE) $(RFOUNDRY_GIT_REPO) $(RFOUNDRY_BUILD_TAG)
+VERSION_STAMP := $(RFOUNDRY_VERSION) $(RFOUNDRY_RELEASE) $(RFOUNDRY_GIT_TIME) $(RFOUNDRY_GIT_SOURCE) $(RFOUNDRY_GIT_REPO) $(RFOUNDRY_ZH_VER) $(RFOUNDRY_BUILD_TAG)
 $(shell echo '$(VERSION_STAMP)' | cmp -s - $(BUILD)/version || { echo '$(VERSION_STAMP)' > $(BUILD)/version; \
 	rm -f $(VERSION_OBJ); })
 $(shell echo '$(RFOUNDRY_PRESET) $(RFOUNDRY_OFF)' | cmp -s - $(BUILD)/build_info || { echo '$(RFOUNDRY_PRESET) $(RFOUNDRY_OFF)' > $(BUILD)/build_info; \
@@ -414,7 +417,7 @@ $(VERSION_OBJ): $(BUILD)/version
 $(VERSION_OBJ): CFLAGS_APP += -DRFOUNDRY_GIT=\"$(RFOUNDRY_VERSION)\" -DRFOUNDRY_GIT_ID=$(RFOUNDRY_GIT_ID) -DRFOUNDRY_GIT_DIRTY=$(RFOUNDRY_GIT_DIRTY) \
 	-DRFOUNDRY_RELEASE=\"$(RFOUNDRY_RELEASE)\" -DRFOUNDRY_GIT_TIME=$(or $(RFOUNDRY_GIT_TIME),0)u \
 	-DRFOUNDRY_GIT_DATE=\"$(RFOUNDRY_GIT_DATE)\" -DRFOUNDRY_GIT_SOURCE=\"$(RFOUNDRY_GIT_SOURCE)\" \
-	-DRFOUNDRY_BUILD_TAG=\"$(RFOUNDRY_BUILD_TAG)\" \
+	-DRFOUNDRY_ZH_VER=\"$(RFOUNDRY_ZH_VER)\" -DRFOUNDRY_BUILD_TAG=\"$(RFOUNDRY_BUILD_TAG)\" \
 	-DRFOUNDRY_GIT_REPO=\"$(RFOUNDRY_GIT_REPO)\"
 ifeq ($(LTO),1)
 $(patsubst %.c,$(BUILD)/%.o,$(filter $(LTO_EXCLUDE),$(APP_SRC))): CFLAGS_APP += -fno-lto
