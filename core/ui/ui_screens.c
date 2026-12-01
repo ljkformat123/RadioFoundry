@@ -485,7 +485,9 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 				sb_chr(&b, (char)('0' + tenths % 10u));
 				sb_chr(&b, 'V');
 			}
-			// A fixed four cells keeps the icon still while a 3-char and a 4-char reading take turns
+			// A fixed four cells keeps the icon still while a 3-char and a 4-char reading take turns; two
+			// pixels off the panel's right edge, or the last cell's right stroke sits on the border
+			rx -= 2;
 			int cw = 4 * f->w, tw = gfx_text_width(f, pct);
 			if (tw > cw)
 				cw = tw;
