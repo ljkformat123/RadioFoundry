@@ -2751,7 +2751,7 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 		// ("T88.5"): both, taking turns every 3 s when a channel has both (the row has room for one). Only the tone is
 		// taken from the detail, which also carries the width and "No tone", too long for this row
 		sb_freq(&b, p->rx_hz);
-		sb_str(&b, " MHz");
+		sb_str(&b, "MHz");
 		bool has_split = p->tx_hz && p->tx_hz != p->rx_hz;
 		char tone[12] = "";
 		if (p->detail[0] == 'T' || p->detail[0] == 'D') {
