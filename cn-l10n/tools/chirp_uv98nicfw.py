@@ -409,12 +409,12 @@ def _enc(name):
     for ch in name:
         if ord(ch) < 128:
             out.append(ord(ch))
+        elif ch in P0_MAP and P0_MAP[ch] not in RESERVED:
+            out.append(P0_MAP[ch])
         elif ch in P4_MAP and P4_MAP[ch] not in RESERVED:
             out += [0xB5, P4_MAP[ch]]
         elif ch in P5_MAP and P5_MAP[ch] not in RESERVED:
             out += [0xC3, P5_MAP[ch]]
-        elif ch in P0_MAP and P0_MAP[ch] not in RESERVED:
-            out.append(P0_MAP[ch])
         else:
             out.append(0x3F)
     return bytes(out)
