@@ -138,3 +138,25 @@ void vApplicationTickHook(void)
 	fold();
 	hrc_irq_stack_check();
 }
+
+// --- The wall clock (hal_time.h): this platform has no backup domain, so the radio keeps no time ---
+uint32_t hal_wall_time(void)
+{
+	return 0;
+}
+
+bool hal_wall_time_set(uint32_t epoch)
+{
+	(void)epoch;
+	return false;
+}
+
+bool hal_wall_clock_runs(void)
+{
+	return false;
+}
+
+void hal_wall_time_init(uint32_t stored_epoch)
+{
+	(void)stored_epoch;
+}

@@ -6987,6 +6987,16 @@ static const set_item_t s_advanced[] = {
 #endif
 };
 
+// Settings > Time (V16 中文线补丁, core/clock/clock.h): the wall clock's components. The backup-domain RTC counts
+// while the set is off, so the time is still right at the next start; a clock that never ran starts at 2000-01-01
+static const set_item_t s_time[] = {
+	NUMBER(TRN(SET_LABEL_CLOCK_YEAR, "Year"), "date calendar", UI_SET_CLOCK_YEAR, 2000, 2099, 1, NULL),
+	NUMBER(TRN(SET_LABEL_CLOCK_MONTH, "Month"), NULL, UI_SET_CLOCK_MONTH, 1, 12, 1, NULL),
+	NUMBER(TRN(SET_LABEL_CLOCK_DAY, "Day"), NULL, UI_SET_CLOCK_DAY, 1, 31, 1, NULL),
+	NUMBER(TRN(SET_LABEL_CLOCK_HOUR, "Hour"), "24 hour", UI_SET_CLOCK_HOUR, 0, 23, 1, NULL),
+	NUMBER(TRN(SET_LABEL_CLOCK_MINUTE, "Minute"), NULL, UI_SET_CLOCK_MINUTE, 0, 59, 1, NULL),
+};
+
 #define GROUP(nm, a)		{ nm, nm, a, sizeof a / sizeof a[0] }
 #define GROUP_T(nm, t, a)	{ nm, t, a, sizeof a / sizeof a[0] }
 static const set_group_t groups[] = {
@@ -6997,6 +7007,8 @@ static const set_group_t groups[] = {
 		s_connections),
 	GROUP_T(TRN(SET_ROW_POWER_SAVING, "Power saving"), TRN(SET_TITLE_POWER_SAVING, "Power Saving"), s_power),
 	GROUP(TRN(SET_ROW_KEYS, "Keys"), s_keys), GROUP(TRN(WORD_KEY_LOCK, "Key lock"), s_lock),
+	GROUP_T(TRN(SET_ROW_TIME, "Time"), TRN(SET_TITLE_TIME, "Time"),
+		s_time),		// 手动设置时间 (V16 中文线补丁)
 	GROUP_T(TRN(SET_ROW_MY_RADIO, "My radio"), TRN(SET_TITLE_MY_RADIO, "My Radio"), s_my_radio),
 #if CONFIG_SIG_TONES
 	GROUP_T(TRN(SET_ROW_SIGNALING_TONES, "Signaling tones"), TRN(SET_TITLE_SIGNALING_TONES, "Signaling Tones"),

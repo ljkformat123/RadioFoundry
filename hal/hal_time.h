@@ -4,6 +4,7 @@
 #ifndef HAL_TIME_H
 #define HAL_TIME_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 uint32_t hal_millis(void);
@@ -13,5 +14,11 @@ uint32_t hal_micros(void);
 void hal_delay_ms(uint32_t ms);
 // Always a busy wait
 void hal_delay_us(uint32_t us);
+// The wall clock (core/clock/clock.h): seconds since 1970, kept by a counter that a power off doesn't clear. 0 when
+// the platform keeps none, or the counter never ran
+uint32_t hal_wall_time(void);
+bool hal_wall_time_set(uint32_t epoch);
+bool hal_wall_clock_runs(void);
+void hal_wall_time_init(uint32_t stored_epoch);
 
 #endif

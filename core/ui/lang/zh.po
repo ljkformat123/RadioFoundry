@@ -5778,3 +5778,38 @@ msgstr "本机无法识别该区域"
 msgctxt "SHARE_ERR_OFFER_GONE"
 msgid "The offer is gone"
 msgstr "该邀请已失效"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_ROW_TIME"
+msgid "Time"
+msgstr "时间"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_TITLE_TIME"
+msgid "Time"
+msgstr "时间"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_CLOCK_YEAR"
+msgid "Year"
+msgstr "年"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_CLOCK_MONTH"
+msgid "Month"
+msgstr "月"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_CLOCK_DAY"
+msgid "Day"
+msgstr "日"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_CLOCK_HOUR"
+msgid "Hour"
+msgstr "时"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_CLOCK_MINUTE"
+msgid "Minute"
+msgstr "分"

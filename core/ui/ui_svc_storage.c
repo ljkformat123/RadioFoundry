@@ -18,6 +18,7 @@
 #include "i18n.h"
 #include "radio/radio.h"
 #include "settings/settings.h"
+#include "clock/clock.h"
 #include "radio/ref_trim.h"
 #include "storage/storage.h"
 #include "codeplug/codeplug.h"
@@ -330,6 +331,29 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 		uint8_t hs = SETTINGS_FIELD(standby_hs);
 		return hs >= 1 && hs <= 20 ? (int32_t)hs * 500 : 3000;
 	}
+	// 手动设置时间 (V16 中文线补丁): the components of the wall clock (core/clock/clock.h); a clock that never ran
+	// reads 2000-01-01 00:00, the corner the menu then edits
+	case UI_SET_CLOCK_YEAR:
+	case UI_SET_CLOCK_MONTH:
+	case UI_SET_CLOCK_DAY:
+	case UI_SET_CLOCK_HOUR:
+	case UI_SET_CLOCK_MINUTE: {
+		uint32_t now = clock_now();
+		int y, mo, d, h, mi;
+		clock_parts(now != 0 ? now : clock_parts_epoch(2000, 1, 1, 0, 0), &y, &mo, &d, &h, &mi);
+		switch (id) {
+		case UI_SET_CLOCK_YEAR:
+			return y;
+		case UI_SET_CLOCK_MONTH:
+			return mo;
+		case UI_SET_CLOCK_DAY:
+			return d;
+		case UI_SET_CLOCK_HOUR:
+			return h;
+		default:
+			return mi;
+		}
+	}
 	case UI_SET_EMERGENCY_TONE: {
 		dmr_emergency_settings_t es;
 		dmr_emergency_get_settings(&es);
@@ -530,6 +554,40 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		}
 		settings_end(hal_millis());
 		return true;
+	// 手动设置时间 (V16 中文线补丁): one component written, the epoch rebuilt from all five and the RTC set; the value
+	// also goes into the settings area, to seed the clock after a flat backup cell
+	case UI_SET_CLOCK_YEAR:
+	case UI_SET_CLOCK_MONTH:
+	case UI_SET_CLOCK_DAY:
+	case UI_SET_CLOCK_HOUR:
+	case UI_SET_CLOCK_MINUTE: {
+		uint32_t now = clock_now();
+		int y, mo, d, h, mi;
+		clock_parts(now != 0 ? now : clock_parts_epoch(2000, 1, 1, 0, 0), &y, &mo, &d, &h, &mi);
+		switch (id) {
+		case UI_SET_CLOCK_YEAR:
+			y = (int)clamp16(value, 2000, 2099);
+			break;
+		case UI_SET_CLOCK_MONTH:
+			mo = (int)clamp16(value, 1, 12);
+			break;
+		case UI_SET_CLOCK_DAY:
+			d = (int)clamp16(value, 1, 31);
+			break;
+		case UI_SET_CLOCK_HOUR:
+			h = (int)clamp16(value, 0, 23);
+			break;
+		default:
+			mi = (int)clamp16(value, 0, 59);
+			break;
+		}
+		uint32_t epoch = clock_parts_epoch(y, mo, d, h, mi);	// a 31st in a short month is clamped there
+		clock_set(epoch);
+		st = settings_begin();
+		st->clock_epoch = epoch;
+		settings_end(hal_millis());
+		return true;
+	}
 #if CONFIG_DMR_PRIVACY
 	case UI_SET_PRIVACY_TYPE:
 		privacy_store((uint8_t)clamp16(value, 0, DMR_PRIVACY_NUM_TYPES - 1),

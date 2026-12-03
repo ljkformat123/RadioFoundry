@@ -462,6 +462,9 @@ typedef enum {
 	// flash radio_sm.c runs while the screen is off). LED: 0..3 a color (green, red, green and red, alternating),
 	// 4 off. Period: ms (500..10000, the settings area keeps it in half seconds)
 	UI_SET_STANDBY_LED, UI_SET_STANDBY_MS,
+	// Settings > Time (V16 中文线补丁, core/clock/clock.h): the wall clock the backup-domain RTC keeps (hal_wall_time),
+	// edited as its components; each write rebuilds the epoch and stores it (settings_t.clock_epoch)
+	UI_SET_CLOCK_YEAR, UI_SET_CLOCK_MONTH, UI_SET_CLOCK_DAY, UI_SET_CLOCK_HOUR, UI_SET_CLOCK_MINUTE,
 	UI_SET_COUNT
 } ui_setting_t;
 

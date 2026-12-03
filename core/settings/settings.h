@@ -258,6 +258,10 @@ typedef struct {
 					// 2 green and red, 3 red and green alternating (Settings > Display; was reserved11[0])
 	uint8_t standby_hs;		// screen-off beacon flash period, half seconds: 1 = 0.5 s .. 20 = 10 s;
 					// 0 = 3 s, the default an older record reads (Settings > Display; was reserved11[1])
+	// 手动设置时间 (V16 中文线补丁, core/clock/clock.h): the wall clock's last value, Unix seconds, 0 never set.
+	// The RTC keeps its own count while VBAT holds the backup domain; this seeds it again after a flat backup cell
+	// (Settings > Time)
+	uint32_t clock_epoch;
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size

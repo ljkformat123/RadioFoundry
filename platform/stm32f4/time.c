@@ -126,3 +126,118 @@ void SysTick_Handler(void)
 #endif
 	xPortSysTickHandler();
 }
+
+// --- The wall clock (hal_time.h, core/clock/clock.h) ---
+// The backup-domain RTC counts at 1 Hz from the 32.768 kHz crystal the clock set-up already starts (system_uvf.c
+// .lse, "a missing crystal only costs the RTC"), so it keeps the time while the set is off as long as VBAT holds the
+// backup domain — the backup cell the DM-1701 schematic shows. LSI stands in when the crystal is missing or dead
+// (a few percent slow, but the time still runs). RTC_BKP0R says the domain has been set up and its count is live;
+// a dead backup cell clears it, and the next start seeds the count from the last time saved in settings.
+#define WALL_MAGIC	0x52545354u		// "RTST"
+#define WALL_MAGIC_INV	~WALL_MAGIC
+
+static void wall_backup_access(bool on)
+{
+	RCC->APB1ENR |= RCC_APB1ENR_PWREN;
+	(void)RCC->APB1ENR;
+	if (on) {
+		PWR->CR |= PWR_CR_DBP;
+	} else {
+		PWR->CR &= ~PWR_CR_DBP;
+	}
+}
+
+// The RTC's own registers, write protected until the key is given twice
+static void wall_rtc_unlock(void)
+{
+	RTC->WPR = 0xCA;
+	RTC->WPR = 0x53;
+}
+
+static void wall_rtc_lock(void)
+{
+	RTC->WPR = 0xFF;
+}
+
+static void wall_write_counter(uint32_t epoch)
+{
+	for (uint32_t i = 0; i < 1000u && (RTC->ISR & RTC_ISR_INITF) == 0; i++) {
+	}
+	RTC->CNTR = epoch;
+	for (uint32_t i = 0; i < 1000u && (RTC->ISR & RTC_ISR_INITF) != 0; i++) {
+	}
+}
+
+void hal_wall_time_init(uint32_t stored_epoch)
+{
+	wall_backup_access(true);
+	if (RTC->BKP0R == WALL_MAGIC && RTC->BKP1R == WALL_MAGIC_INV && (RCC->BDCR & RCC_BDCR_RTCEN)) {
+		wall_backup_access(false);	// the backup domain survived: the count is the time
+		return;
+	}
+	// First start (or a flat backup cell): pick the clock, set the 1 Hz prescaler (128 x 256 = 32768) and start it
+	RCC->BDCR |= RCC_BDCR_LSEON;
+	uint32_t lse = 0;
+	for (uint32_t i = 0; i < 20000u && (RCC->BDCR & RCC_BDCR_LSERDY) == 0; i++) {
+		hal_delay_us(100);
+		lse = RCC->BDCR & RCC_BDCR_LSERDY;
+	}
+	if (lse == 0) {
+		RCC->BDCR |= RCC_BDCR_LSION;
+		for (uint32_t i = 0; i < 10000u && (RCC->BDCR & RCC_BDCR_LSIRDY) == 0; i++) {
+			hal_delay_us(100);
+		}
+		lse = 2;	// LSI
+	}
+	wall_rtc_unlock();
+	RTC->ISR |= RTC_ISR_INIT;
+	for (uint32_t i = 0; i < 10000u && (RTC->ISR & RTC_ISR_INITF) == 0; i++) {
+	}
+	uint32_t bdcr = RCC->BDCR & ~(RCC_BDCR_RTCSEL | RCC_BDCR_RTCEN);
+	bdcr |= (lse == 2 ? RCC_BDCR_RTCSEL_1 : RCC_BDCR_RTCSEL_0);	// LSI or LSE as the RTC's clock
+	RCC->BDCR = bdcr | RCC_BDCR_RTCEN;
+	RTC->PRER = (127u << 16) | 255u;
+	wall_write_counter(stored_epoch);
+	wall_rtc_lock();
+	RTC->BKP1R = WALL_MAGIC_INV;
+	RTC->BKP0R = WALL_MAGIC;
+	wall_backup_access(false);
+}
+
+uint32_t hal_wall_time(void)
+{
+	if (RTC->BKP0R != WALL_MAGIC || RTC->BKP1R != WALL_MAGIC_INV) {
+		return 0;
+	}
+	// The APB shadow register catches up a few cycles late: two equal reads are the settled value
+	uint32_t a = RTC->CNTR;
+	uint32_t b = RTC->CNTR;
+	return a == b ? b : RTC->CNTR;
+}
+
+bool hal_wall_time_set(uint32_t epoch)
+{
+	if (epoch == 0) {
+		return false;
+	}
+	wall_backup_access(true);
+	if (RTC->BKP0R != WALL_MAGIC) {
+		hal_wall_time_init(epoch);	// never ran: set it rolling from here
+		wall_backup_access(false);
+		return true;
+	}
+	wall_rtc_unlock();
+	RTC->ISR |= RTC_ISR_INIT;
+	wall_write_counter(epoch);
+	RTC->ISR &= ~RTC_ISR_INIT;
+	for (uint32_t i = 0; i < 1000u && (RTC->ISR & RTC_ISR_INITF) != 0; i++) {
+	}
+	wall_rtc_lock();
+	wall_backup_access(false);
+	return true;
+}
+
+bool hal_wall_clock_runs(void)
+{
+	return RTC->BKP0R == WALL_MAGIC && RTC->BKP1R == WALL_MAGIC_INV;
+}

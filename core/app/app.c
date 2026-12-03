@@ -24,6 +24,7 @@
 #include "codeplug/codeplug.h"
 #include "storage/storage.h"
 #include "settings/settings.h"
+#include "clock/clock.h"
 #include "radio/radio.h"
 #include "input/input.h"
 #include "ui/ui.h"
@@ -113,6 +114,7 @@ static void startup_task(void *arg)
 	if (written) {
 		cp->cp_flags &= (uint8_t)~SETTINGS_CP_ACCEPTED;	// "Use anyway" was for the codeplug replaced
 	}
+	clock_init(cp->clock_epoch);	// the wall clock (Settings > Time): the RTC's own count when the backup domain survived
 	codeplug_accept((cp->cp_flags & SETTINGS_CP_ACCEPTED) != 0);
 	board_rx_ext_set((cp->cp_flags & SETTINGS_CP_RX_EXT) != 0);	// before the radio core checks the stored VFO against the bands
 	settings_end(hal_millis());
